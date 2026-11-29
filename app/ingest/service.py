@@ -25,6 +25,22 @@ _INSERT_CHUNK = text(
 )
 
 
+async def replace_chunks(session, doc, chunks, model):
+    """Replace a document's complete searchable revision in the caller's transaction."""
+    await session.execute(delete(Chunk).where(Chunk.document_id == doc.id))
+    for start in range(0, len(chunks), 128):
+        batch = []
+        for item in chunks[start:start + 128]:
+            draft = item.draft
+            batch.append({
+                "id": str(uuid.uuid4()), "document_id": str(doc.id), "tenant_id": doc.tenant_id,
+                "access_level": doc.access_level, "chunk_index": draft.index, "content": draft.content,
+                "page": draft.page, "sheet": draft.sheet, "section": draft.section,
+                "embedding": vector_literal(item.embedding), "model": model,
+            })
+        await session.execute(_INSERT_CHUNK, batch)
+
+
 @dataclass
 class UploadResult:
     document: Document
@@ -99,18 +115,7 @@ class IngestService:
             doc = (await s.execute(select(Document).where(Document.id == doc_uuid).with_for_update())).scalar_one_or_none()
             if doc is None or doc.sha256 != sha:
                 return "stale"  # a newer upload superseded this one and has its own message
-            await s.execute(delete(Chunk).where(Chunk.document_id == doc_uuid))  # old chunks replaced atomically
-            await s.execute(
-                _INSERT_CHUNK,
-                [
-                    {
-                        "id": str(uuid.uuid4()), "document_id": str(doc_uuid), "tenant_id": tenant, "access_level": doc.access_level,
-                        "chunk_index": c.draft.index, "content": c.draft.content, "page": c.draft.page, "sheet": c.draft.sheet,
-                        "section": c.draft.section, "embedding": vector_literal(c.embedding), "model": self._embedder.name,
-                    }
-                    for c in chunks
-                ],
-            )
+            await replace_chunks(s, doc, chunks, self._embedder.name)
             doc.status, doc.chunk_count, doc.error = "indexed", len(chunks), None
             await s.execute(delete(DocumentBlob).where(DocumentBlob.document_id == doc_uuid))
         await self._bump_kb_version(tenant)

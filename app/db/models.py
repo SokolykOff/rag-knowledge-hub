@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    BigInteger, Boolean, Computed, DateTime, ForeignKey, Index, Integer, LargeBinary, SmallInteger, String, Text,
+    BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, SmallInteger, String, Text,
     UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
@@ -22,12 +23,55 @@ def _uuid() -> uuid.UUID:
     return uuid.uuid4()
 
 
+class KnowledgeBase(Base):
+    __tablename__ = "knowledge_bases"
+    __table_args__ = (Index("ix_bases_tenant", "tenant"), CheckConstraint("min_rank BETWEEN 0 AND 3"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    tenant: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    min_rank: Mapped[int] = mapped_column(SmallInteger)
+
+
+class KnowledgeSource(Base):
+    __tablename__ = "knowledge_sources"
+    __table_args__ = (Index("ix_sources_base", "base_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=_uuid)
+    base_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("knowledge_bases.id"))
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    generation: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    binding: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CatalogProduct(Base):
+    __tablename__ = "catalog_products"
+    __table_args__ = (
+        Index("ix_catalog_name", text("to_tsvector('simple',name)"), postgresql_using="gin"),
+        Index("ix_catalog_price", "base_id", "price", "sku"),
+        CheckConstraint("price >= 0"), CheckConstraint("stock >= 0"),
+    )
+
+    base_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("knowledge_bases.id"), primary_key=True)
+    sku: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    price: Mapped[Decimal] = mapped_column(Numeric(16, 2))
+    stock: Mapped[int] = mapped_column(Integer)
+
+
 class Document(Base):
     __tablename__ = "documents"
-    __table_args__ = (UniqueConstraint("tenant_id", "filename", name="uq_documents_tenant_filename"), Index("ix_documents_tenant_sha", "tenant_id", "sha256"))
+    __table_args__ = (UniqueConstraint("tenant_id", "filename", name="uq_documents_tenant_filename"),
+                      UniqueConstraint("source_id", "external_key", name="uq_source_item"), Index("ix_documents_tenant_sha", "tenant_id", "sha256"))
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     tenant_id: Mapped[str] = mapped_column(String(64), index=True)
+    source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("knowledge_sources.id"))
+    external_key: Mapped[str | None] = mapped_column(Text)
+    source_path: Mapped[str | None] = mapped_column(Text)
+    source_version: Mapped[str | None] = mapped_column(Text)
     filename: Mapped[str] = mapped_column(String(255))
     content_type: Mapped[str | None] = mapped_column(String(128))
     sha256: Mapped[str] = mapped_column(String(64))

@@ -205,3 +205,33 @@ def parse_document(filename: str, data: bytes) -> list[Segment]:
         return parse_markdown(data)
     text = _decode(data).strip()
     return [Segment(text)] if text else []
+
+
+_ARTICLE = re.compile(r"^\s*Статья\s+(\d+(?:\.\d+)*)(?=\.|\s|$)", re.IGNORECASE)
+
+
+def article_segments(segments: list[Segment]) -> list[Segment]:
+    """Retain exact article numbers and physical page numbers in text-based statutes."""
+    active = None
+    result = []
+    for seg in segments:
+        if seg.kind != "text":
+            result.append(seg)
+            continue
+        match = _ARTICLE.match((seg.section or "").split(" › ")[-1])
+        if match:
+            active = match[1]
+        buf = []
+        active_section = f"Статья {active}" if active else seg.section
+        for line in seg.text.splitlines():
+            heading = _ARTICLE.match(line)
+            if heading:
+                if buf:
+                    result.append(Segment("\n".join(buf), seg.page, seg.sheet, active_section or seg.section))
+                buf = []
+                active = heading[1]
+            active_section = f"Статья {active}" if active else seg.section
+            buf.append(line)
+        if buf:
+            result.append(Segment("\n".join(buf), seg.page, seg.sheet, active_section))
+    return result

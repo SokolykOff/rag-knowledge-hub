@@ -53,8 +53,8 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       EVENT_BUS: kafka
       CACHE_BACKEND: redis
-      DEMO_MODE: "true"
-      SEED_DEMO: "true"
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SEED_DEMO: ${SEED_DEMO:-true}
       RAG_ROLE_TOKENS: ${RAG_ROLE_TOKENS:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}

@@ -19,6 +19,9 @@ class Hit:
     fts_rank: float | None = None  # ts_rank if found by FTS
     overlap: float = 0.0  # keyword overlap with the query (0..1)
 
+    source_id: str | None = None
+    source_version: str | None = None
+
     @property
     def relevance(self) -> float:
         return max(self.vector_sim or 0.0, self.overlap)

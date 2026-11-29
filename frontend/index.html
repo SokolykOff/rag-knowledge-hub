@@ -20,6 +20,7 @@
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center gap-4">
       <div class="flex items-center gap-2 font-semibold"><span class="w-7 h-7 rounded-lg bg-accent/20 text-accent grid place-items-center">◆</span> RAG Knowledge Hub</div>
       <nav class="flex gap-1 text-sm">
+        <a href="/studio" class="px-3 py-1.5 text-accent">Рабочие базы</a>
         <button v-for="t in tabs" :key="t.id" @click="tab=t.id" :class="tab===t.id?'bg-accent/15 text-accent':'text-gray-400 hover:text-gray-200'" class="px-3 py-1.5 rounded-lg transition">{{ t.label }}</button>
       </nav>
       <div class="ml-auto flex items-center gap-2 text-sm">
