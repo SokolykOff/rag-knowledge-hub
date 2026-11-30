@@ -19,6 +19,7 @@ TraceSink = Callable[[dict[str, Any]], Awaitable[str]]
 def hit_to_citation(i: int, h: Hit) -> dict[str, Any]:
     return {
         "index": i, "chunk_id": h.chunk_id, "document_id": h.document_id, "filename": h.filename,
+        **({"source_id": h.source_id, "source_version": h.source_version} if h.source_id else {}),
         "location": h.location(), "page": h.page, "sheet": h.sheet, "section": h.section,
         "score": round(h.relevance, 3), "text": h.content,
     }

@@ -10,14 +10,12 @@ import pytest
 pytest.importorskip("sqlalchemy")
 pytest.importorskip("asyncpg")
 pytest.importorskip("fastapi")
-httpx = pytest.importorskip("httpx")
+pytest.importorskip("httpx")
 
-from sqlalchemy import func, select, text  # noqa: E402
+from sqlalchemy import func, select  # noqa: E402
 
-from app.config import Settings  # noqa: E402
 from app.db.models import Chunk, Document  # noqa: E402
 from app.events.bus import TOPIC_DLQ  # noqa: E402
-from app.main import create_app  # noqa: E402
 from app.seed.demo import read_demo, seed_demo  # noqa: E402
 from app.security.auth import Principal  # noqa: E402
 
@@ -27,18 +25,6 @@ pytestmark = pytest.mark.skipif(not DB, reason="DATABASE_URL is not set (Postgre
 
 def auth(tenant: str, role: str) -> dict:
     return {"Authorization": f"Bearer demo-{tenant}-{role}"}
-
-
-@pytest.fixture
-async def env():
-    settings = Settings(database_url=DB, event_bus="memory", cache_backend="memory", seed_demo=False, demo_mode=True, retry_base_delay=0.01, max_retries=2)
-    app = create_app(settings)
-    async with app.router.lifespan_context(app):
-        c = app.state.c
-        async with c.session_factory() as s, s.begin():
-            await s.execute(text("TRUNCATE documents, document_blobs, chunks, rag_traces, integration_events, audit_logs CASCADE"))
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-            yield client, c
 
 
 async def wait_for(predicate, timeout=15.0):

@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
 
+from app.studio.routes import router as studio_router
 from app.api.routes import router
 from app.config import Settings, get_settings
 from app.container import build_container
@@ -67,6 +68,11 @@ def create_app(settings: Settings | None = None, container=None) -> FastAPI:
     async def index():
         return FileResponse(FRONTEND)
 
+    @app.get("/studio", include_in_schema=False)
+    async def studio():
+        return FileResponse(FRONTEND.with_name("studio.html"))
+
+    app.include_router(studio_router)
     app.include_router(router)
     return app
 

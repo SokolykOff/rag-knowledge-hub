@@ -10,7 +10,7 @@ from app.retrieval.types import Hit
 _VECTOR_SQL = text(
     """
     SELECT * FROM (
-        SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, d.filename, c.content,
+        SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, COALESCE(d.source_path, d.filename) AS filename, d.source_id::text AS source_id, d.source_version, c.content,
                c.page, c.sheet, c.section, c.access_level,
                1 - (c.embedding <=> CAST(:emb AS vector)) AS sim,
                c.embedding <=> CAST(:emb AS vector) AS dist
@@ -28,7 +28,7 @@ _FTS_SQL = text(
         SELECT (replace(plainto_tsquery('russian', :q)::text, '&', '|')::tsquery
              || replace(plainto_tsquery('english', :q)::text, '&', '|')::tsquery) AS tq
     )
-    SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, d.filename, c.content,
+    SELECT c.id::text AS chunk_id, c.document_id::text AS document_id, COALESCE(d.source_path, d.filename) AS filename, d.source_id::text AS source_id, d.source_version, c.content,
            c.page, c.sheet, c.section, c.access_level,
            ts_rank_cd(c.tsv, q.tq, 1)
              + CASE WHEN c.content ILIKE ANY(CAST(:codes AS text[])) THEN 1.0 ELSE 0.0 END AS rank
@@ -50,7 +50,7 @@ def _like(code: str) -> str:
 
 
 def _hit(row, **kw) -> Hit:
-    return Hit(row.chunk_id, row.document_id, row.filename, row.content, row.page, row.sheet, row.section, row.access_level, **kw)
+    return Hit(row.chunk_id, row.document_id, row.filename, row.content, row.page, row.sheet, row.section, row.access_level, source_id=row.source_id, source_version=row.source_version, **kw)
 
 
 class PgChunkStore:

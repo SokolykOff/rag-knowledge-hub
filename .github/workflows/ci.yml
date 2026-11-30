@@ -68,6 +68,8 @@ jobs:
           echo "API did not become ready"; docker compose ps; docker compose logs --tail=200; exit 1
       - name: Smoke test (upload, chat, Bitrix24 simulation, eval)
         run: python scripts/smoke_test.py --base-url http://localhost:8000
+      - name: Studio smoke (folder, article, RAG and catalog)
+        run: docker compose exec -T api python scripts/studio_smoke.py
       - name: Dump logs on failure
         if: failure()
         run: docker compose logs --tail=300

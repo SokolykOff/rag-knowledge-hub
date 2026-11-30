@@ -1,6 +1,7 @@
 """EmbeddingProvider: OpenAI-compatible API when a key is set, otherwise a free deterministic local model."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import math
 from collections import Counter
@@ -56,6 +57,9 @@ class LocalHashEmbedder:
         self.dim = dim
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
+        return await asyncio.to_thread(self._embed_batch, texts)
+
+    def _embed_batch(self, texts):
         return [local_embedding(t, self.dim) for t in texts]
 
 
@@ -93,6 +97,8 @@ class OpenAICompatEmbedder:
                 except Exception as exc:  # noqa: BLE001
                     raise ProviderError(f"embedding provider failed: {exc}") from exc
                 vectors = [d["embedding"] for d in sorted(body["data"], key=lambda d: d["index"])]
+                if len(vectors) != len(batch):
+                    raise ProviderError("provider returned an incomplete embedding batch")
                 if any(len(v) != self.dim for v in vectors):
                     raise ProviderError(f"provider returned dim != {self.dim}; use a model supporting `dimensions`")
                 out.extend(vectors)

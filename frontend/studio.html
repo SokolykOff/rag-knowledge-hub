@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Рабочие базы · RAG Knowledge Hub</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font:
+        16px/1.5 Inter,
+        system-ui,
+        sans-serif;
+      color: #172c30;
+      background: #f5f6f2;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    header,
+    main {
+      max-width: 1050px;
+      margin: auto;
+      padding: 22px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #ccd3cd;
+    }
+    a {
+      color: #165c4a;
+    }
+    h1 {
+      font-size: clamp(30px, 5vw, 48px);
+      letter-spacing: -0.035em;
+      margin: 12px 0 20px;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 0 0 12px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    section,
+    details.panel {
+      padding: 20px;
+      background: white;
+      border: 1px solid #d2dbd4;
+      border-radius: 12px;
+      margin: 12px 0;
+    }
+    .row {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      font-size: 14px;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      border-radius: 6px;
+      padding: 8px 10px;
+      border: 1px solid #a9b7b0;
+      max-width: 100%;
+    }
+    button {
+      background: #14563f;
+      color: white;
+      border: 0;
+      cursor: pointer;
+      padding: 10px 16px;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+    details .row {
+      margin: 12px 0;
+    }
+    .grow {
+      flex: 1;
+      min-width: 180px;
+    }
+    #status {
+      color: #254737;
+      min-height: 1.5em;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    td,
+    th {
+      padding: 7px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+    #result {
+      overflow: auto;
+    }
+    small {
+      color: #586862;
+    }
+    p {
+      margin: 8px 0;
+    }
+  </style>
+  <header>
+    <strong>RAG Knowledge Hub</strong><a href="/">Основное приложение</a>
+  </header>
+  <main>
+    <h1>Рабочие базы</h1>
+    <section>
+      <form id="connect" class="row">
+        <label class="grow"
+          >Токен доступа<input
+            id="token"
+            type="password"
+            required
+            autocomplete="off" /></label
+        ><button>Подключиться</button>
+      </form>
+    </section>
+    <div id="workspace" hidden>
+      <section>
+        <div class="row">
+          <label class="grow">База знаний<select id="bases"></select></label>
+        </div>
+        <details class="panel">
+          <summary>Создать базу</summary>
+          <form id="newBase" class="row">
+            <label>Название<input name="name" required maxlength="120" /></label
+            ><label
+              >Кому доступна<select name="access">
+                <option>employee</option>
+                <option>manager</option>
+                <option>admin</option>
+                <option>guest</option>
+              </select></label
+            ><button>Создать базу</button>
+          </form>
+        </details>
+      </section>
+      <div id="selected" hidden>
+        <section>
+          <h2>Поиск</h2>
+          <form id="search">
+            <div class="row">
+              <label class="grow"
+                >Вопрос или название товара<input
+                  name="question"
+                  required
+                  maxlength="2000" /></label
+              ><label
+                >Где искать<select name="mode">
+                  <option value="auto">Автоматически</option>
+                  <option value="documents">Документы</option>
+                  <option value="catalog">Товары</option>
+                  <option value="both">Документы и товары</option>
+                </select></label
+              ><button>Найти</button>
+            </div>
+            <details>
+              <summary>Фильтры товаров</summary>
+              <div class="row">
+                <label>Артикул<input name="sku" /></label
+                ><label>Слова в названии<input name="name" /></label
+                ><label
+                  >Цена до<input
+                    name="max_price"
+                    type="number"
+                    min="0"
+                    step=".01" /></label
+                ><label
+                  >Остаток от<input name="min_stock" type="number" min="0"
+                /></label>
+              </div>
+            </details>
+          </form>
+          <details>
+            <summary>Найти точный текст статьи</summary>
+            <form class="row" id="article">
+              <label
+                >Номер статьи<input
+                  name="number"
+                  required
+                  placeholder="12.1" /></label
+              ><label>Путь документа<input name="path" /></label
+              ><label>Версия источника<input name="version" /></label
+              ><button>Найти статью</button>
+            </form>
+          </details>
+          <div id="result" aria-live="polite"></div>
+        </section>
+        <details class="panel">
+          <summary>Источники документов</summary>
+          <form id="newSource" class="row">
+            <label>Название<input name="name" required /></label
+            ><label
+              >Тип<select name="kind">
+                <option value="local">Компьютер</option>
+                <option value="google">Google Drive</option>
+                <option value="yandex">Яндекс Диск</option>
+              </select></label
+            ><button>Добавить источник</button>
+          </form>
+          <label>Источник<select id="sources"></select></label>
+          <p id="sourceInfo"></p>
+          <button type="button" id="disconnect" hidden>
+            Отключить источник</button
+          ><code id="command"></code>
+          <form id="upload" class="row">
+            <label
+              >Файлы с компьютера<input
+                name="files"
+                type="file"
+                multiple
+                required /></label
+            ><button>Загрузить</button>
+          </form>
+        </details>
+        <details class="panel">
+          <summary>Импорт каталога</summary>
+          <p>
+            CSV в UTF-8 с колонками <code>sku,name,price,stock</code>. Успешный
+            импорт заменит каталог выбранной базы целиком.
+          </p>
+          <form class="row" id="importCatalog">
+            <label
+              >Файл каталога<input
+                type="file"
+                name="file"
+                required
+                accept=".csv" /></label
+            ><button>Заменить каталог</button>
+          </form>
+        </details>
+      </div>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module">
+    const el = (id) => document.getElementById(id),
+      base = () => "/api/v1/bases/" + el("bases").value;
+    const src = () => base() + "/sources/" + el("sources").value;
+    let token = "",
+      generation = 0,
+      sourceKind = "";
+    async function api(url, method = "GET", data) {
+      const headers = { Authorization: "Bearer " + token };
+      if (data && !(data instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+        data = JSON.stringify(data);
+      }
+      const response = await fetch(url, { method, headers, body: data });
+      const result = await response.json();
+      if (!response.ok)
+        throw Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : JSON.stringify(result.detail),
+        );
+      return result;
+    }
+    function add(parent, tag, value) {
+      const n = document.createElement(tag);
+      n.textContent = value;
+      parent.append(n);
+      return n;
+    }
+    function options(id, rows, picked) {
+      el(id).replaceChildren(...rows.map((r) => new Option(r.name, r.id)));
+      if (picked) el(id).value = picked;
+    }
+    async function loadBases(picked) {
+      options("bases", await api("/api/v1/bases"), picked);
+      el("workspace").hidden = false;
+      await loadSources();
+    }
+    async function loadSources(picked) {
+      el("result").replaceChildren();
+      el("selected").hidden = !el("bases").value;
+      if (el("selected").hidden) return;
+      options("sources", await api(base() + "/sources"), picked);
+      await inventory();
+    }
+    async function inventory() {
+      const id = el("sources").value;
+      el("command").textContent = "";
+      el("sourceInfo").textContent = "";
+      el("upload").hidden = true;
+      el("disconnect").hidden = !id;
+      if (!id) return;
+      const inv = await api(src());
+      generation = inv.generation;
+      sourceKind = inv.kind;
+      el("sourceInfo").textContent =
+        "Файлов в индексе: " +
+        inv.files.length +
+        ". Версия источника: " +
+        generation;
+      el("upload").hidden = sourceKind !== "local";
+      el("command").textContent =
+        "python scripts/sync_source.py " +
+        sourceKind +
+        ' "' +
+        { local: "ПУТЬ_К_ПАПКЕ", google: "ID_ПАПКИ", yandex: "disk:/Папка" }[
+          sourceKind
+        ] +
+        '" --base ' +
+        el("bases").value +
+        " --source " +
+        id;
+    }
+    function bind(id, event, action) {
+      el(id).addEventListener(event, async (e) => {
+        e.preventDefault();
+        const controls = [...document.querySelectorAll("button")];
+        controls.forEach((n) => (n.disabled = true));
+        document.querySelector("main").inert = true;
+        el("status").textContent = "Выполняется…";
+        try {
+          el("status").textContent =
+            (await action(e.currentTarget)) || "Готово";
+        } catch (err) {
+          el("status").textContent = err.message;
+        } finally {
+          document.querySelector("main").inert = false;
+          controls.forEach((n) => (n.disabled = false));
+        }
+      });
+    }
+    const fields = (f) =>
+      Object.fromEntries([...new FormData(f)].filter(([, v]) => v !== ""));
+    bind("connect", "submit", async () => {
+      token = el("token").value.trim();
+      el("workspace").hidden = true;
+      await loadBases();
+    });
+    bind("bases", "change", () => loadSources());
+    bind("sources", "change", inventory);
+    bind("newBase", "submit", async (f) => {
+      const r = await api("/api/v1/bases", "POST", fields(f));
+      await loadBases(r.id);
+    });
+    bind("newSource", "submit", async (f) => {
+      const r = await api(base() + "/sources", "POST", fields(f));
+      await loadSources(r.id);
+    });
+    bind("disconnect", "click", async () => {
+      if (!confirm("Отключить источник и удалить его документы из поиска?"))
+        return "Отменено";
+      await api(src(), "DELETE");
+      await loadSources();
+    });
+    bind("upload", "submit", async (f) => {
+      for (const file of f.elements.files.files) {
+        const d = new FormData();
+        d.set("file", file);
+        d.set("path", file.name);
+        d.set("key", file.name);
+        d.set("version", String(file.lastModified));
+        d.set("generation", generation);
+        generation = (await api(src() + "/file", "PUT", d)).generation;
+      }
+      await inventory();
+    });
+    bind("importCatalog", "submit", async (f) => {
+      const r = await api(base() + "/catalog", "PUT", new FormData(f));
+      return "Товаров загружено: " + r.products;
+    });
+    bind("search", "submit", async (f) => {
+      const box = el("result");
+      box.replaceChildren();
+      const r = await api(base() + "/search", "POST", fields(f));
+      if (r.documents) {
+        add(box, "h3", "Ответ по документам");
+        add(box, "p", r.documents.answer);
+        for (const c of r.documents.citations) {
+          const d = add(box, "details", "");
+          add(
+            d,
+            "summary",
+            [c.filename, c.location, c.source_version]
+              .filter(Boolean)
+              .join(" · "),
+          );
+          add(d, "pre", c.text);
+        }
+      }
+      if (r.products) {
+        add(box, "h3", "Товары");
+        if (!r.products.length) {
+          add(box, "p", "Совпадений нет");
+          return;
+        }
+        const t = add(box, "table", ""),
+          head = add(t, "tr", "");
+        for (const label of ["Артикул", "Название", "Цена", "Остаток"])
+          add(head, "th", label);
+        for (const p of r.products) {
+          const row = add(t, "tr", "");
+          for (const k of ["sku", "name", "price", "stock"])
+            add(row, "td", p[k]);
+        }
+      }
+    });
+    bind("article", "submit", async (f) => {
+      const box = el("result");
+      box.replaceChildren();
+      const { number, ...filters } = fields(f);
+      let offset = 0;
+      while (true) {
+        const q = new URLSearchParams({ ...filters, offset, limit: 100 });
+        const hits = await api(
+          base() + "/articles/" + encodeURIComponent(number) + "?" + q,
+        );
+        for (const h of hits) {
+          add(
+            box,
+            "h3",
+            [h.path, h.version, h.page ? "стр. " + h.page : ""]
+              .filter(Boolean)
+              .join(" · "),
+          );
+          add(box, "pre", h.content);
+        }
+        offset += hits.length;
+        if (hits.length < 100) break;
+      }
+      if (!offset) add(box, "p", "Статья не найдена");
+    });
+  </script>
+</html>
